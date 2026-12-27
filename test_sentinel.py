@@ -20,3 +20,22 @@ class Test(unittest.TestCase):
         self.assertEqual(stats(b)['caught'],3)
         self.assertEqual(stats(a)['false_positives'],3)
         self.assertEqual([c['account'] for c in a],[c['account'] for c in b])
+    def test_reconstruction(self):
+        from reconcile import reconcile
+        cases=evaluate()
+        for c in cases:
+            for d in c['trace']:
+                d['prior']=[]
+        self.assertEqual(stats(reconcile(cases)),stats(evaluate()))
+    def test_unknown_reference(self):
+        from reconcile import reconcile
+        cases=evaluate()
+        next(d for c in cases for d in c['trace'] if d['signal'])['prior']=[999]
+        with self.assertRaises(AssertionError):
+            reconcile(cases)
+    def test_online_journal(self):
+        class Sparse:
+            confirmed=['P01','P02']
+            def remember(self,*args):pass
+            def recall(self,*args):return []
+        self.assertEqual(stats(evaluate(backend=Sparse(),journal=True)),stats(evaluate()))

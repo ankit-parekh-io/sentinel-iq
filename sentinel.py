@@ -69,23 +69,28 @@ class Meko:
         # Prior event IDs bound the search to this account and to past events.
         return [(s,c) for s,c in prior if self.note(acct,s,c) in hits]
 
-def evaluate(shared=True,backend=None,seed=73):
+def evaluate(shared=True,backend=None,seed=73,journal=False):
     cases=[]
     for acct,events,attack in stream(seed):
         history=[]
         decisions=[]
         for step,(channel,risk) in enumerate(events,1):
             prior=[]
+            recovered=[]
             action,why,patterns='Allow','No risk signal',[]
             if risk:
                 if shared:
                     prior=backend.recall(acct,history) if backend else history[:]
                 else:
                     prior=[p for p in history if p[1]==channel]
+                if journal and shared:
+                    recovered=[s for s,c in history if (s,c) not in prior]
+                    prior=history[:]
                 action,why,patterns=Agent(channel).assess(prior,backend.confirmed if backend else PATTERNS.values())
-                if backend: backend.remember(acct,step,channel)
+                if backend:
+                    backend.remember(acct,step,channel)
                 history.append((step,channel))
-            decisions.append(dict(step=step,agent=AGENTS[channel],signal=SIGNALS[channel] if risk else '',
+            decisions.append(dict(recovered=recovered,step=step,agent=AGENTS[channel],signal=SIGNALS[channel] if risk else '',
                         action=action,why=why,prior=[s for s,c in prior],patterns=patterns))
         first=next((d['step'] for d in decisions if d['action']!='Allow'),None)
         cases.append(dict(account=acct,attack=attack,first=first,early=10-first if attack and first else None,
@@ -109,6 +114,19 @@ def run(live=False):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--live',action='store_true')
+    parser.add_argument('--journal',action='store_true',help='Run online journal-assisted detection in a fresh Meko sandbox')
     args=parser.parse_args()
+    if args.journal:
+        store=Meko()
+        cases=evaluate(True,store,journal=True)
+        print(stats(cases))
+        Path('online-journal.json').write_text(json.dumps(cases))
+        raise SystemExit(0)
     data=run(args.live)
+    if args.live:
+        Path('live.json').write_text(json.dumps(data,separators=(',',':')))
+        from reconcile import reconcile
+        data['ranked']=data['shared']
+        data['shared']=reconcile(data['ranked'])
+        data['mode']='Meko + journal replay'
     Path('results.json').write_text(json.dumps(data,separators=(',',':')))
