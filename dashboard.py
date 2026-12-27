@@ -26,23 +26,26 @@ footer{padding:5px 0 18px}a{color:#92f4d5}button:focus-visible,select:focus-visi
 <h1>When did the warning signs add up?</h1>
 <p>Four agents reviewed the same 1,200 synthetic events. A step-up check or block before event 10 counts as detection.</p>
 <div id="summary"></div>
-<nav><div><button id="ranked">Meko run</button> <button id="shared">Journal replay</button> <button id="isolated">Isolated agents</button></div>
+<nav><div><button id="ranked">Ranked only</button> <button id="shared">Meko + journal</button> <button id="isolated">Isolated agents</button></div>
 <label>Outcome <select id="group"><option>Detected</option><option>Missed</option><option>False alarm</option><option>Correct allow</option></select></label>
 <label>Account <select id="account"></select></label></nav>
 <section><div class="row"><h2 id="title"></h2><strong id="lead"></strong></div>
 <p id="context"></p><div id="steps"></div><div id="explain" aria-live="polite"></div></section>
 <footer>Choose any event to inspect its evidence. The final marker is a scoring boundary. All actions are simulated.<br>
-The journal replay restores missing account signals offline. Mean lead time covers detected cases only. The replay uses recorded results and makes no network calls.</footer>
+The journal checks prior signals for the same account during detection. Mean lead time covers detected cases only. The replay uses recorded results and makes no network calls.</footer>
 <script type="application/json" id="records">DATA_HERE</script>
 <script>
 const el=id=>document.getElementById(id),data=JSON.parse(el('records').textContent),kinds=data.ranked?['ranked','shared','isolated']:['shared','isolated'];
-let mode=kinds[0],current;el('ranked').hidden=!data.ranked;
+let mode='shared',current;el('ranked').hidden=!data.ranked;
+if(data.mode==='Meko + journal replay'){
+ el('shared').textContent='Journal replay';
+}
 el('mode').textContent=data.mode+'  /  Recorded benchmark  •  120 accounts';
 const outcome=c=>c.attack?(c.first?'Detected':'Missed'):(c.first?'False alarm':'Correct allow');
 for(const k of kinds){
  const a=data[k],hit=a.filter(x=>x.early),fp=a.filter(x=>!x.attack&&x.first).length;
  const card=document.createElement('article');
- card.innerHTML='<div class="row"><h2>'+(k==='ranked'?'Meko run':k==='shared'?(data.ranked?'Journal replay':'Offline shared'):'Isolated agents')+'</h2><strong>'+hit.length+' / 24 detected</strong></div><div class="bar"><div style="width:'+100*hit.length/24+'%"></div></div>'+fp+' false alarms in 96 benign cases · '+(hit.reduce((n,c)=>n+c.early,0)/(hit.length||1)).toFixed(1)+' steps early on average';
+ card.innerHTML='<div class="row"><h2>'+(k==='ranked'?'Ranked only':k==='shared'?(data.ranked?el('shared').textContent:'Offline shared'):'Isolated agents')+'</h2><strong>'+hit.length+' / 24 detected</strong></div><div class="bar"><div style="width:'+100*hit.length/24+'%"></div></div>'+fp+' false alarms in 96 benign cases · '+(hit.reduce((n,c)=>n+c.early,0)/(hit.length||1)).toFixed(1)+' steps early on average';
  el('summary').append(card);
  el(k).onclick=()=>{mode=k;const c=data[k].find(x=>x.account===current.account);el('group').value=outcome(c);list(c.account)}
 }
